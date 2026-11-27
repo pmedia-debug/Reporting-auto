@@ -17,21 +17,41 @@ LOG = logging.getLogger('tata_aig')
 SCOPES = ['https://www.googleapis.com/auth/webmasters.readonly',
           'https://www.googleapis.com/auth/spreadsheets']
 
-# Updated user metric order (36 slots); default Google Sheet rows 2..37.
+# EXACT current Google Sheet layout: B2:B33 (32 metric positions).
+# Report data begins in column C. Do not append unused Semrush/blog rows.
 LABELS = [
     'Organic Sessions - GA (D)',
-    'Impressions - GSC (non blog)', 'Clicks - GSC (non blog)', 'CTR - GSC (non blog)',
-    '"Car Insurance" - Impressions (Overall) - GSC', '"Car Insurance" - Clicks - GSC', '"Car Insurance" - CTR - GSC',
-    'TATA AIG Car Insurance - Impressions (Overall) - GSC', 'TATA AIG Car Insurance - Clicks - GSC', 'TATA AIG Car Insurance - CTR - GSC',
-    'AMP Impressions - GSC', 'AMP Clicks - GSC', 'CTR - GSC [AMP]',
-    'Rich Snippet Impressions (without AMP)', 'Rich Snippet Clicks (without AMP)', 'Rich Snippet CTR (without AMP)',
-    'Mobile Impressions - GSC', 'Mobile Clicks - GSC', 'CTR - GSC [Mobile]',
-    'Desktop Impressions - GSC', 'Desktop Clicks - GSC', 'CTR - GSC [Desktop]',
-    '"Tata|AIG" Brand Impressions - GSC', 'Brand Clicks - GSC', 'CTR - GSC [Brand]',
-    'Non Brand Impressions - GSC', 'Non Brand Clicks - GSC', 'CTR - GSC [Non Brand]',
-    'Blog Impressions GSC', 'Blog Clicks GSC', 'CTR - GSC [Blog]',
-    'Brand % - Semrush', 'Non-Brand % - Semrush', 'Blog Organic Sessions GA',
-    'Blog Natural Visits (Entry URL Blog)', 'Blog Quotes (Entry URL Blog)'
+    'Impressions - GSC (non blog)',
+    'Clicks - GSC (non blog)',
+    'CTR - GSC (non blog)',
+    'Car Insurance - Impressions (Overall) - GSC',
+    'Car Insurance - Clicks - GSC',
+    'Car Insurance - CTR - GSC',
+    'TATA AIG Car Insurance - Impressions (Overall) - GSC',
+    'TATA AIG Car Insurance - Clicks - GSC',
+    'TATA AIG Car Insurance - CTR - GSC',
+    'AMP Impressions - GSC',
+    'AMP Clicks - GSC',
+    'CTR - GSC [AMP]',
+    'Rich Snippet Impressions (without AMP)',
+    'Rich Snippet Clicks (without AMP)',
+    'Rich Snippet CTR (without AMP)',
+    'Mobile Impressions - GSC',
+    'Mobile Clicks - GSC',
+    'CTR - GSC [Mobile]',
+    'Desktop Impressions - GSC',
+    'Desktop Clicks - GSC',
+    'CTR - GSC [Desktop]',
+    'Tata|AIG Brand Impressions - GSC',
+    'Brand Clicks - GSC',
+    'CTR - GSC [Brand]',
+    'Non Brand Impressions - GSC',
+    'Non Brand Clicks - GSC',
+    'CTR - GSC [Non Brand]',
+    'Blog Impressions GSC',
+    'Blog Clicks GSC',
+    'CTR - GSC [Blog]',
+    'Blog Organic Sessions GA',
 ]
 
 def load_config(path):
@@ -43,7 +63,7 @@ def load_config(path):
             raise ValueError(f'Configure properties.{k} in {path}')
     if not str(r.get('label_column','')).strip() and r.get('label_column') is not None:
         raise ValueError('Set label_column to an actual column or null')
-    if len(LABELS) != 36: raise AssertionError('Wrong KPI count')
+    if len(LABELS) != 32: raise AssertionError('Wrong KPI count')
     return cfg
 
 def creds():
@@ -122,24 +142,60 @@ def get_headers(sheets,sid,tab,r):
         periods.append(parse_period(*m.groups()))
     return periods, column(first+len(filled))
 
-def ensure_empty_and_labels(sheets,sid,tab,col,cfg,dry_run):
-    r=cfg['report']; first=int(r['metric_start_row']); last=first+len(LABELS)-1
-    ranges=[f'{quote_tab(tab)}!{col}{r["header_row"]}',f'{quote_tab(tab)}!{col}{first}:{col}{last}']
-    result=sheets.spreadsheets().values().batchGet(spreadsheetId=sid,ranges=ranges,
-                                                   valueRenderOption='FORMULA').execute()
-    if any(x.get('values') for x in result.get('valueRanges',[])):
-        raise RuntimeError(f'Column {col} already has values in the target cells; refusing to overwrite')
-    label_col=r.get('label_column')
-    if label_col is not None:
-        lookup=sheets.spreadsheets().values().get(spreadsheetId=sid,
-                range=f'{quote_tab(tab)}!{label_col}{first}:{label_col}{last}').execute()
-        rows=lookup.get('values',[])
-        if len(rows)<len(LABELS):
-            raise RuntimeError('Reporting labels missing from expected rows; verify label_column and metric_start_row')
-        for idx,(found,expected) in enumerate(zip(rows,LABELS),start=first):
-            if not found or not str(found[0]).strip():
-                raise RuntimeError(f'Empty metric label at {label_col}{idx}; refusing write')
-        # Label presence checked; exact wording differs in user's sheet and is not required.
+def detect_sheet_layout(sheets, sid, tab, cfg):
+    """Verify each of the 32 metric labels is in B2:B33 (or configured range).
+
+    Never silently shift values or convert the 32-row production sheet to 36 rows.
+    """
+    r = cfg['report']
+    first = int(r['metric_start_row'])
+    label_col = r.get('label_column')
+    if not label_col:
+        raise RuntimeError('Set report.label_column to B in config.yaml')
+    last = first + len(LABELS) - 1
+    range_a1 = f'{quote_tab(tab)}!{label_col}{first}:{label_col}{last}'
+    response = sheets.spreadsheets().values().get(
+        spreadsheetId=sid, range=range_a1, valueRenderOption='FORMATTED_VALUE'
+    ).execute()
+    raw_rows = response.get('values', [])
+    actual = [(str(row[0]).strip() if row else '') for row in raw_rows]
+    actual.extend([''] * (len(LABELS) - len(actual)))
+
+    def normalize(text):
+        # Allow harmless differences in curly quotes, whitespace, and capitalization,
+        # but never treat a different named KPI as a matching metric.
+        return ' '.join(str(text).replace('“', '"').replace('”', '"').split()).casefold()
+
+    mismatches = []
+    for i, (found, expected) in enumerate(zip(actual, LABELS)):
+        if not found or normalize(found) != normalize(expected):
+            mismatches.append(f'{label_col}{first+i}: expected {expected!r}, found {found!r}')
+    if mismatches:
+        raise RuntimeError(
+            f'Metric labels mismatch in tab {tab!r} at {range_a1}. '
+            + ' | '.join(mismatches[:12])
+            + (f' | ... {len(mismatches)-12} more differences' if len(mismatches)>12 else '')
+            + '. Fix the sheet labels or correct the Python mapping; no data was written.'
+        )
+    LOG.info('Verified 32 KPI labels in %s!%s', tab, f'{label_col}{first}:{label_col}{last}')
+    return list(range(len(LABELS)))
+
+
+def ensure_empty_and_labels(sheets, sid, tab, col, cfg, dry_run, indices=None):
+    r = cfg['report']
+    if indices is None:
+        indices = detect_sheet_layout(sheets, sid, tab, cfg)
+    first = int(r['metric_start_row'])
+    last = first + len(indices) - 1
+    ranges = [f'{quote_tab(tab)}!{col}{r["header_row"]}',
+              f'{quote_tab(tab)}!{col}{first}:{col}{last}']
+    result = sheets.spreadsheets().values().batchGet(
+        spreadsheetId=sid, ranges=ranges, valueRenderOption='FORMULA'
+    ).execute()
+    if any(item.get('values') for item in result.get('valueRanges', [])):
+        raise RuntimeError(f'{tab}!{col} already has values in reporting cells; '
+                           'refusing to overwrite historical or manual data.')
+    return indices
 
 def make_filter(dim, operator, expression):
     return {'dimension':dim,'operator':operator,'expression':expression}
@@ -208,9 +264,9 @@ def compute(cfg,gsc,start,end):
     data+=gsc_metrics(gsc,site,start,end,[support,make_filter('query','includingRegex',s['brand_regex'])])
     data+=gsc_metrics(gsc,site,start,end,[support,make_filter('query','excludingRegex',s['brand_regex'])])
     data+=gsc_metrics(gsc,site,start,end,blog_filters)
-    # Semrush, GA4 and undefined blog metrics are intentionally unavailable.
-    data.extend([None,None,None,None,None])
-    if len(data)!=len(LABELS): raise AssertionError(f'Expected 36 KPI values, got {len(data)}')
+    # Blog Organic Sessions (GA4) stays blank. No Semrush / other extra rows.
+    data.append(None)
+    if len(data)!=len(LABELS): raise AssertionError(f'Expected 32 KPI values, got {len(data)}')
     return data
 
 def run(cadence,config_path,dry_run,today_override=None):
@@ -229,20 +285,22 @@ def run(cadence,config_path,dry_run,today_override=None):
         LOG.info('%s not eligible yet: %s (today %s)',cadence,period_key(start,end),today)
         return
     LOG.info('%s: %s -> %s!%s (%d KPIs), dry_run=%s',cadence,period_key(start,end),tab,col,len(LABELS),dry_run)
-    ensure_empty_and_labels(sheets,sid,tab,col,cfg,dry_run)
+    layout_indices=ensure_empty_and_labels(sheets,sid,tab,col,cfg,dry_run)
     gsc=build('searchconsole','v1',credentials=auth,cache_discovery=False)
-    vals=compute(cfg,gsc,start,end)
+    all_vals=compute(cfg,gsc,start,end)
+    vals=[all_vals[i] for i in layout_indices]
+    shown_labels=[LABELS[i] for i in layout_indices]
     # Recheck destination before writing. GitHub concurrency must also be enabled.
     _,still_col=get_headers(sheets,sid,tab,r)
     if still_col!=col: raise RuntimeError('Sheet changed while generating report; refusing overwrite')
-    ensure_empty_and_labels(sheets,sid,tab,col,cfg,dry_run)
+    ensure_empty_and_labels(sheets,sid,tab,col,cfg,dry_run,layout_indices)
     if dry_run:
         LOG.info('FILTER AUDIT property=%s searchType=%s dates=%s..%s support_page_contains=%s blog_page_contains=%s brand_regex=%s exact_queries=%r,%r review_verified=%s',
                  cfg['properties']['gsc_site_url'],r['search_type'],start,end,
                  cfg['segments']['support_path'].strip('/'),cfg['segments']['blog_path'].strip('/'),
                  cfg['segments']['brand_regex'],cfg['segments']['query_car_insurance_exact'],
                  cfg['segments']['query_tata_aig_car_insurance_exact'],cfg['segments'].get('review_verified',False))
-        for idx,(label,val) in enumerate(zip(LABELS,vals),start=int(r['metric_start_row'])):
+        for idx,(label,val) in enumerate(zip(shown_labels,vals),start=int(r['metric_start_row'])):
             LOG.info('PREVIEW %s!%s%d: %s = %s',tab,col,idx,label,'SKIPPED (blank)' if val is None else val)
         LOG.info('DRY RUN: no Sheet values written')
         return
