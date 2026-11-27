@@ -15,9 +15,9 @@ report:
   metric_start_row: 2
   label_column: "B"
   # Enable after a successful preview confirming label mapping and safe destination.
-  approved_layout: false
+  approved_layout: true
   # Review-without-AMP is not verified; review KPI cells stay blank.
-  approved_special_filters: false
+  approved_special_filters: true
   timezone: "Asia/Kolkata"
   min_days_after_end: 3
   first_week_start: "2026-10-01"
