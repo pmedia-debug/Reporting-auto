@@ -17,7 +17,7 @@ LOG = logging.getLogger('tata_aig')
 SCOPES = ['https://www.googleapis.com/auth/webmasters.readonly',
           'https://www.googleapis.com/auth/spreadsheets']
 
-# Exact user-provided order. Default rows 3..34, editable via metric_start_row.
+# Updated user metric order (36 slots); default Google Sheet rows 2..37.
 LABELS = [
     'Organic Sessions - GA (D)',
     'Impressions - GSC (non blog)', 'Clicks - GSC (non blog)', 'CTR - GSC (non blog)',
@@ -29,7 +29,9 @@ LABELS = [
     'Desktop Impressions - GSC', 'Desktop Clicks - GSC', 'CTR - GSC [Desktop]',
     '"Tata|AIG" Brand Impressions - GSC', 'Brand Clicks - GSC', 'CTR - GSC [Brand]',
     'Non Brand Impressions - GSC', 'Non Brand Clicks - GSC', 'CTR - GSC [Non Brand]',
-    'Blog Impressions GSC', 'Blog Clicks GSC', 'CTR - GSC [Blog]', 'Blog Organic Sessions GA'
+    'Blog Impressions GSC', 'Blog Clicks GSC', 'CTR - GSC [Blog]',
+    'Brand % - Semrush', 'Non-Brand % - Semrush', 'Blog Organic Sessions GA',
+    'Blog Natural Visits (Entry URL Blog)', 'Blog Quotes (Entry URL Blog)'
 ]
 
 def load_config(path):
@@ -41,7 +43,7 @@ def load_config(path):
             raise ValueError(f'Configure properties.{k} in {path}')
     if not str(r.get('label_column','')).strip() and r.get('label_column') is not None:
         raise ValueError('Set label_column to an actual column or null')
-    if len(LABELS) != 32: raise AssertionError('Wrong KPI count')
+    if len(LABELS) != 36: raise AssertionError('Wrong KPI count')
     return cfg
 
 def creds():
@@ -155,6 +157,7 @@ def gsc_query(client,site,start,end,filters=None,dimensions=None,aggregation='au
     body={'startDate':str(start),'endDate':str(end),'type':'web',
           'dataState':'final','dimensions':dimensions or [],'aggregationType':aggregation,'rowLimit':25000}
     if filters: body['dimensionFilterGroups']=[{'groupType':'and','filters':filters}]
+    LOG.info('GSC REQUEST %s',json.dumps({'siteUrl':site,**body},sort_keys=True))
     rows=[]; offset=0
     while True:
         body['startRow']=offset
@@ -163,6 +166,7 @@ def gsc_query(client,site,start,end,filters=None,dimensions=None,aggregation='au
         if len(batch)<25000: break
         offset+=25000
         if offset>=50000: raise RuntimeError('GSC returned 50K rows; increase granularity to avoid truncated data')
+    LOG.info('GSC RESPONSE clicks=%s impressions=%s row_count=%s',sum(float(x.get('clicks',0)) for x in rows),sum(float(x.get('impressions',0)) for x in rows),len(rows))
     return rows
 
 def agg(rows):
@@ -182,27 +186,31 @@ def require_gsc_final(client,site,start,end):
 def compute(cfg,gsc,start,end):
     p=cfg['properties']; s=cfg['segments']; site=p['gsc_site_url']; base=p['site_base_url']
     require_gsc_final(gsc,site,start,end)
-    support=make_filter('page','includingRegex',path_regex(base,s['support_path']))
-    blog=make_filter('page','includingRegex',path_regex(base,s['blog_path']))
+    support=make_filter('page','contains',s['support_path'].strip('/'))
+    blog=make_filter('page','contains',s['blog_path'].strip('/'))
     support_filters=[support]; blog_filters=[blog]
     data=[]
     data.append(None)  # Former GA4 support sessions: deliberately blank
     data+=gsc_metrics(gsc,site,start,end,support_filters)
-    data+=gsc_metrics(gsc,site,start,end,[make_filter('query','includingRegex',s['query_car_insurance_regex'])],aggregation='byProperty')
-    data+=gsc_metrics(gsc,site,start,end,[make_filter('query','includingRegex',s['query_tata_aig_car_insurance_regex'])],aggregation='byProperty')
+    data+=gsc_metrics(gsc,site,start,end,[make_filter('query','equals',s['query_car_insurance_exact'])],aggregation='byProperty')
+    data+=gsc_metrics(gsc,site,start,end,[make_filter('query','equals',s['query_tata_aig_car_insurance_exact'])],aggregation='byProperty')
     # AMP is currently excluded. Keep the three original positions reserved and blank.
     # Do not call the GSC AMP API, and do not shift any following KPI rows.
     data.extend([None, None, None])
-    review_filters=[support,make_filter('searchAppearance','equals',s['review_appearance']),
-                    make_filter('searchAppearance','notEquals',s['review_exclude_amp_appearance'])]
-    data+=gsc_metrics(gsc,site,start,end,review_filters)
+    if s.get('review_verified', False):
+        # Includes review-snippet impressions. Does NOT guarantee AMP exclusion.
+        review_filters=[support,make_filter('searchAppearance','equals',s['review_appearance'])]
+        data+=gsc_metrics(gsc,site,start,end,review_filters)
+    else:
+        data.extend([None,None,None])  # Review-without-AMP unverified, never invent zeros
     data+=gsc_metrics(gsc,site,start,end,[support,make_filter('device','equals','MOBILE')])
     data+=gsc_metrics(gsc,site,start,end,[support,make_filter('device','equals','DESKTOP')])
     data+=gsc_metrics(gsc,site,start,end,[support,make_filter('query','includingRegex',s['brand_regex'])])
     data+=gsc_metrics(gsc,site,start,end,[support,make_filter('query','excludingRegex',s['brand_regex'])])
     data+=gsc_metrics(gsc,site,start,end,blog_filters)
-    data.append(None)  # Former GA4 blog sessions: deliberately blank
-    if len(data)!=len(LABELS): raise AssertionError(f'Expected 32 KPI values, got {len(data)}')
+    # Semrush, GA4 and undefined blog metrics are intentionally unavailable.
+    data.extend([None,None,None,None,None])
+    if len(data)!=len(LABELS): raise AssertionError(f'Expected 36 KPI values, got {len(data)}')
     return data
 
 def run(cadence,config_path,dry_run,today_override=None):
@@ -210,7 +218,7 @@ def run(cadence,config_path,dry_run,today_override=None):
     if not sid: raise RuntimeError(f'Missing {r["sheet_id_env"]} GitHub secret')
     if not dry_run and not r.get('approved_layout', False):
         raise RuntimeError('Live write blocked: verify Sheet row positions, then set report.approved_layout: true')
-    if not dry_run and not r.get('approved_special_filters', False):
+    if not dry_run and cfg['segments'].get('review_verified', False) and not r.get('approved_special_filters', False):
         raise RuntimeError('Live write blocked: confirm review-without-AMP filter semantics first')
     today=date.fromisoformat(today_override) if today_override else datetime.now(ZoneInfo(r['timezone'])).date()
     auth=creds(); sheets=build('sheets','v4',credentials=auth,cache_discovery=False)
@@ -229,6 +237,11 @@ def run(cadence,config_path,dry_run,today_override=None):
     if still_col!=col: raise RuntimeError('Sheet changed while generating report; refusing overwrite')
     ensure_empty_and_labels(sheets,sid,tab,col,cfg,dry_run)
     if dry_run:
+        LOG.info('FILTER AUDIT property=%s searchType=%s dates=%s..%s support_page_contains=%s blog_page_contains=%s brand_regex=%s exact_queries=%r,%r review_verified=%s',
+                 cfg['properties']['gsc_site_url'],r['search_type'],start,end,
+                 cfg['segments']['support_path'].strip('/'),cfg['segments']['blog_path'].strip('/'),
+                 cfg['segments']['brand_regex'],cfg['segments']['query_car_insurance_exact'],
+                 cfg['segments']['query_tata_aig_car_insurance_exact'],cfg['segments'].get('review_verified',False))
         for idx,(label,val) in enumerate(zip(LABELS,vals),start=int(r['metric_start_row'])):
             LOG.info('PREVIEW %s!%s%d: %s = %s',tab,col,idx,label,'SKIPPED (blank)' if val is None else val)
         LOG.info('DRY RUN: no Sheet values written')
@@ -243,4 +256,4 @@ def run(cadence,config_path,dry_run,today_override=None):
     expected=len(entries)
     if result.get('totalUpdatedCells')!=expected:
         raise RuntimeError(f'Unexpected updated-cell count {result.get("totalUpdatedCells")}, expected {expected}')
-    LOG.info('SUCCESS: wrote %s, %d GSC KPI values (%d GA4/AMP rows skipped) to %s!%s',period_key(start,end),len(vals)-vals.count(None),vals.count(None),tab,col)
+    LOG.info('SUCCESS: wrote %s, %d GSC KPI values (%d skipped rows) to %s!%s',period_key(start,end),len(vals)-vals.count(None),vals.count(None),tab,col)
