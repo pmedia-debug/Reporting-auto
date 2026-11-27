@@ -1,7 +1,10 @@
+# Tata AIG: GSC-only reporting, current 32-metric Google Sheets layout.
+# This config is compatible with the 32/36-layout metrics.py in Tata_AIG_Label_Validation_Fix.
 properties:
-  gsc_site_url: "https://www.tataaig.com/"
-  site_base_url: "https://www.tataaig.com"  # Verify canonical host
-
+  # Use the exact GSC property that the GitHub service account can access.
+  # Examples: "sc-domain:tataaig.com" or "https://www.tataaig.com/"
+  gsc_site_url: "REPLACE_EXACT_GSC_PROPERTY"
+  site_base_url: "https://www.tataaig.com"
 
 report:
   sheet_id_env: "TATA_AIG_SHEET_ID"
@@ -11,7 +14,9 @@ report:
   header_row: 1
   metric_start_row: 2
   label_column: "B"
-  approved_layout: true
+  # Enable after a successful preview confirming label mapping and safe destination.
+  approved_layout: false
+  # Review-without-AMP is not verified; review KPI cells stay blank.
   approved_special_filters: false
   timezone: "Asia/Kolkata"
   min_days_after_end: 3
@@ -20,10 +25,13 @@ report:
   search_type: "web"
 
 segments:
+  # GSC page filter: dimension=page, operator=contains.
   support_path: "/motor-insurance/car-insurance"
   blog_path: "/knowledge-center/car-insurance/"
+  # AMP, GA4 and unverified review rows are left blank.
   review_verified: false
   review_appearance: "REVIEW_SNIPPET"
   brand_regex: "TATA|AIG"
+  # GSC exact query: dimension=query, operator=equals.
   query_car_insurance_exact: "Car Insurance"
   query_tata_aig_car_insurance_exact: "TATA AIG Car Insurance"
