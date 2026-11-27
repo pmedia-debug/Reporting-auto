@@ -31,11 +31,12 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-
+      
       
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
+          python -m pip install PyYAML
           python -m pip install -r socialbee_ai_llm/requirements.txt
 
       - name: Validate Python
