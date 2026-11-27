@@ -3,7 +3,6 @@ properties:
   site_base_url: "https://www.tataaig.com"  # Verify canonical host
 
 report:
-  sheet_id_env: "TATA_AIG_SHEET_ID"
   weekly_tab: "weekly"
   monthly_tab: "monthly"
   first_column: "C"
