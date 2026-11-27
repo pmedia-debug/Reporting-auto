@@ -3,7 +3,7 @@
 properties:
   # Use the exact GSC property that the GitHub service account can access.
   # Examples: "sc-domain:tataaig.com" or "https://www.tataaig.com/"
-  gsc_site_url: "REPLACE_EXACT_GSC_PROPERTY"
+  gsc_site_url: "https://www.tataaig.com"
   site_base_url: "https://www.tataaig.com"
 
 report:
