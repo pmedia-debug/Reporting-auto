@@ -157,9 +157,14 @@ def run(month, *, dry_run, overwrite, min_delay=3):
     current_day = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     if current_day < last + timedelta(days=min_delay):
         raise ValueError(f"Month {month} not eligible until {last + timedelta(days=min_delay)}")
-    spreadsheet_id = os.getenv("SOCIALBEE_AI_SHEET_ID", "").strip()
-    if not spreadsheet_id:
-        raise RuntimeError("Set SOCIALBEE_AI_SHEET_ID to the SocialBee Monthly Report spreadsheet ID")
+    
+spreadsheet_id = os.getenv("SPREADSHEET_ID", "").strip()
+
+if not spreadsheet_id:
+    raise RuntimeError(
+        "Missing SPREADSHEET_ID. "
+        "Please check your existing SocialBee GitHub secret."
+    )
     creds = get_credentials()
     ga = BetaAnalyticsDataClient(credentials=creds)
     sheets = build("sheets", "v4", credentials=creds, cache_discovery=False)
