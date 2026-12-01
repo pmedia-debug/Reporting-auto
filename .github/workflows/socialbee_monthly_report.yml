@@ -68,10 +68,12 @@ jobs:
 
           
       - name: Update SocialBee AI/LLM Traffic
-        env:
-          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
-          SOCIALBEE_AI_SHEET_ID: ${{ secrets.SOCIALBEE_AI_SHEET_ID }}
-          PYTHONUNBUFFERED: "1"
+      
+env:
+  GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+  SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
+  PYTHONUNBUFFERED: "1"
+
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         shell: bash
         run: |
