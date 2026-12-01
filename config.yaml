@@ -42,11 +42,12 @@ pages:
   - {label: "/Blog", heading_row: 150, blog_prefix_group: true}
 
 
+
 monthly_domain:
   enabled: true
   sheet_tab: "monthly domain"
   first_month: "2026-10"
-  first_month_column: "AUTO"
+  first_month_column: "L"
   anchor_column: "L"
   date_header_row: 2
 
