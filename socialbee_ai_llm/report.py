@@ -23,7 +23,7 @@ from googleapiclient.discovery import build
 
 LOG = logging.getLogger("socialbee_ai_llm")
 PROPERTY_ID = "352350939"
-SHEET_NAME = "AI/LLM Traffic"
+SHEET_NAME = os.getenv("SOCIALBEE_AI_TAB", "AI/LLM Traffic").strip()
 SCOPES = [
     "https://www.googleapis.com/auth/analytics.readonly",
     "https://www.googleapis.com/auth/spreadsheets",
@@ -157,23 +157,19 @@ def run(month, *, dry_run, overwrite, min_delay=3):
     current_day = datetime.now(ZoneInfo("Asia/Kolkata")).date()
     if current_day < last + timedelta(days=min_delay):
         raise ValueError(f"Month {month} not eligible until {last + timedelta(days=min_delay)}")
-    
-spreadsheet_id = os.getenv("SPREADSHEET_ID", "").strip()
-
-if not spreadsheet_id:
-    raise RuntimeError(
-        "Missing SPREADSHEET_ID. "
-        "Please check your existing SocialBee GitHub secret."
-    )
+    spreadsheet_id = os.getenv("SPREADSHEET_ID", "").strip()
+    if not spreadsheet_id:
+        raise RuntimeError("Missing SPREADSHEET_ID. Reuse the existing SocialBee reporting spreadsheet ID.")
     creds = get_credentials()
     ga = BetaAnalyticsDataClient(credentials=creds)
     sheets = build("sheets", "v4", credentials=creds, cache_discovery=False)
     meta = sheets.spreadsheets().get(spreadsheetId=spreadsheet_id, fields="sheets(properties(sheetId,title))").execute()
     target = next((s["properties"] for s in meta["sheets"] if s["properties"]["title"] == SHEET_NAME), None)
     if not target:
-        raise RuntimeError(f"Sheet tab {SHEET_NAME!r} not found")
+        names = [s["properties"]["title"] for s in meta["sheets"]]
+        raise RuntimeError(f"Sheet tab {SHEET_NAME!r} not found in existing spreadsheet. Available tabs: {names}. Set SOCIALBEE_AI_TAB to the exact tab name.")
     tab_id = target["sheetId"]
-    existing = read_values(sheets, spreadsheet_id, "'AI/LLM Traffic'!A1:AZ27")
+    existing = read_values(sheets, spreadsheet_id, f"'{SHEET_NAME.replace(chr(39), chr(39)*2)}'!A1:AZ27")
     for title, hrow, srow, krow in SECTIONS:
         for row_no, expected in ((hrow, title), (srow, "Sessions"), (krow, "Signups")):
             actual = existing[row_no - 1][0] if len(existing) >= row_no and existing[row_no - 1] else ""
