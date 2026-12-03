@@ -62,3 +62,23 @@ jobs:
             echo "Running SolusVM monthly live update"
             python solusvm/monthly_domain.py
           fi
+
+          
+      - name: Update SolusVM AI/LLM Traffic
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+          SOLUSVM_SHEET_ID: ${{ secrets.SOLUSVM_SHEET_ID }}
+          SOLUSVM_AI_TAB: "AILLLM"
+          SOLUSVM_AI_KEY_EVENT: "sign_up"
+          PYTHONUNBUFFERED: "1"
+          PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        shell: bash
+        run: |
+          python -m pip install -r solusvm/solusvm_ai_llm/requirements.txt
+          python -m py_compile solusvm/solusvm_ai_llm/report.py
+
+          if [ "$PREVIEW" = "true" ]; then
+            python solusvm/solusvm_ai_llm/report.py --dry-run
+          else
+            python solusvm/solusvm_ai_llm/report.py
+          fi
