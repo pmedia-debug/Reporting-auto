@@ -238,7 +238,7 @@ def planned_values(cfg, ga, gsc, start, end):
         branded["impressions"], branded["clicks"], branded["ctr"], total_signups]))
     landing_dim = cfg["report"]["ga4_landing_page_dimension"]
     session_map = ga4_report(ga, property_id, start, end, "sessions", group_dimension=landing_dim)
-    signup_map = ga4_report(ga, property_id, start, end, "eventCount", group_dimension=landing_dim,
+    signup_map = ga4_report(ga, property_id, start, end, "keyEvents", group_dimension=landing_dim,
                             signup_event=page_event)
     sessions = {}
     signups = {}
