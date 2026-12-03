@@ -231,7 +231,7 @@ def planned_values(cfg, ga, gsc, start, end):
     total_sessions = ga4_report(ga, property_id, start, end, "sessions").get("__total__", 0)
     signup_event = cfg["report"]["signup_event_name"]
     page_event = cfg["report"].get("page_signup_event_name", signup_event)
-    total_signups = ga4_report(ga, property_id, start, end, "eventCount", signup_event=signup_event).get("__total__", 0)
+    total_signups = ga4_report(ga, property_id, start, end, "keyEvents", signup_event=signup_event).get("__total__", 0)
 
     vals = dict(zip(range(3, 14), [total_sessions, nonbranded["impressions"], nonbranded["clicks"],
         nonbranded["ctr"], overall_gsc["impressions"], overall_gsc["clicks"], overall_gsc["ctr"],
