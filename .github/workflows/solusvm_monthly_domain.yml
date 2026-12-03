@@ -69,7 +69,7 @@ jobs:
           GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
           SOLUSVM_SHEET_ID: ${{ secrets.SOLUSVM_SHEET_ID }}
           SOLUSVM_AI_TAB: "AILLLM"
-          SOLUSVM_AI_KEY_EVENT: "Free Trial"
+          SOLUSVM_AI_KEY_EVENT: "free_trial"
           PYTHONUNBUFFERED: "1"
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         shell: bash
