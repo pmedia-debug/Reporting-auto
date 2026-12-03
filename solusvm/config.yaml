@@ -16,8 +16,8 @@ report:
   ga4_landing_page_dimension: landingPagePlusQueryString
   blog_path_prefix: /blog/
   first_period_start: '2026-10-01'
-  signup_event_name: sign_up
-  page_signup_event_name: sign_up
+  signup_event_name: free_trial
+  page_signup_event_name: free_trial
 pages:
 - label: /
   path: /
