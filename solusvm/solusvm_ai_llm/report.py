@@ -138,7 +138,7 @@ def validate_layout(sheets, spreadsheet_id, tab):
         if not any(s in actual_title for s in options[title]):
             raise RuntimeError(f"Unexpected section at {tab}!A{header_row}: {actual_title!r}; "
                                f"expected {title!r}")
-        if val(sr) != "sessions" or val(fr) not in ("free trials", "free trial"):
+        if val(sr) != "sessions" or val(fr) not in ("free_trial", "free_trial"):
             raise RuntimeError(f"Unexpected metric labels at {tab}!A{sr}/A{fr}: "
                                f"{val(sr)!r}, {val(fr)!r}")
 
