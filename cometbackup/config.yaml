@@ -17,7 +17,7 @@ report:
   blog_path_prefix: /blog/
   first_period_start: '2026-10-01'
   signup_event_name: purchase
-  page_signup_event_name: REPLACE_WITH_GA4_EVENT_NAME
+  page_signup_event_name: purchase
 pages:
 - label: /
   path: /
