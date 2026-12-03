@@ -72,6 +72,7 @@ jobs:
         env:
           GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
           SPREADSHEET_ID: ${{ secrets.SPREADSHEET_ID }}
+          SOCIALBEE_AI_TAB: 'AI\LLM'
           PYTHONUNBUFFERED: "1"
           PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
         shell: bash
