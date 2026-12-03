@@ -125,7 +125,7 @@ def ga_exact(field, value):
 
 def ga4_report(client, property_id, start, end, metric, group_dimension=None, signup_event=None):
     # REQUIRED: filter sessions and events to Organic Search only.
-    filters = [ga_exact("sessionDefaultChannelGroup", "Organic Search")]
+    filters = [ga_exact("sessionPrimaryChannelGroup", "Organic Search")]
     if signup_event:
         filters.append(ga_exact("eventName", signup_event))
     request = RunReportRequest(
