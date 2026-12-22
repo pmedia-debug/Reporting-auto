@@ -235,7 +235,7 @@ def gsc_query(client, site: str, start: date, end: date, filters=None, dimension
         "type": "web",
         "dataState": "final",
         "dimensions": dimensions or [],
-        "aggregationType": "byProperty",
+        "aggregationType": "AUTO",
         "rowLimit": 25000,
     }
     if filters:
