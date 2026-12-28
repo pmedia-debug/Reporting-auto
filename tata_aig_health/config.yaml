@@ -13,7 +13,7 @@ report:
   header_row: 1
   metric_start_row: 2
   label_column: "B"
-  approved_layout: false
+  approved_layout: true
   timezone: "Asia/Kolkata"
   min_days_after_end: 3
   first_week_start: "2026-10-01"
