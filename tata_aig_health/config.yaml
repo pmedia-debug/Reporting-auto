@@ -10,4 +10,8 @@ blog_page_regex: "knowledge-center/health-insurance"
 brand_query_regex: "TATA|AIG"
 covid_query_regex: "COVID|CORONA"
 exact_queries: {health_insurance: "Health Insurance", tata_aig_health_insurance: "TATA AIG Health Insurance"}
-rich_snippet_appearances: ["REVIEW_SNIPPET", "TRANSLATED_RESULT", "PRODUCT_SNIPPET"]
+rich_snippet_appearances:
+  - REVIEW_SNIPPET
+  - TRANSLATED_RESULT
+  - PRODUCT_SNIPPETS
+  
