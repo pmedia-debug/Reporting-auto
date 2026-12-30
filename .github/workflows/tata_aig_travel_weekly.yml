@@ -1,0 +1,46 @@
+
+name: Tata AIG Travel Insurance Weekly GSC Report
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview only - do not update Google Sheet"
+        type: boolean
+        required: true
+        default: true
+  schedule:
+    - cron: "30 3 * * 4"
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r tata_aig_travel/requirements.txt
+
+      - name: Validate Python files
+        run: |
+          python -m py_compile \
+            tata_aig_travel/metrics.py \
+            tata_aig_travel/weekly.py
+
+      - name: Run weekly Travel GSC report
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+          TATA_AIG_SHEET_ID: ${{ secrets.TATA_AIG_SHEET_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            python tata_aig_travel/weekly.py --dry-run
+          else
+            python tata_aig_travel/weekly.py
+          fi
