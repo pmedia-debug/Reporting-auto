@@ -67,7 +67,7 @@ def load_config(path: str) -> dict:
         value = str(p.get(key, "")).strip()
         if not value or value.startswith("REPLACE_"):
             raise ValueError(f"Configure properties.{key} in {path}")
-    if len(LABELS) != 34:
+    if len(LABELS) != 30:
         raise AssertionError("Wrong Travel Insurance KPI count")
     if not r.get("label_column"):
         raise ValueError("Set report.label_column to the metric-label column")
