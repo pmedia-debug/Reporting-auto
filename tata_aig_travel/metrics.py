@@ -36,7 +36,7 @@ LABELS = [
     "CTR",
     "Rich Snippet Impressions (without AMP & Good Page Experience)",
     "Rich Snippet Clicks (without AMP & Good Page Experience)",
-    "Rich Snippet CTR (without AMP)",
+    "Rich Snippet CTR (without AMP & Good Page Experience)",
     "Mobile Impressions -GSC",
     "Mobile Clicks - GSC",
     "CTR",
