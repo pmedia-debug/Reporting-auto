@@ -1,0 +1,45 @@
+name: Tata AIG WC Weekly GSC Report
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Preview only - do not update Google Sheet"
+        type: boolean
+        required: true
+        default: true
+  schedule:
+    - cron: "30 3 2,4,11,18,25 * *"
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r tata_aig_wc/requirements.txt
+
+      - name: Validate Python files
+        run: |
+          python -m py_compile \
+            tata_aig_wc/metrics.py \
+            tata_aig_wc/weekly.py
+
+      - name: Run weekly WC GSC report
+        env:
+          GOOGLE_CREDENTIALS_JSON: ${{ secrets.GOOGLE_CREDENTIALS_JSON }}
+          TATA_AIG_SHEET_ID: ${{ secrets.TATA_AIG_SHEET_ID }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run }}" = "true" ]; then
+            python tata_aig_wc/weekly.py --dry-run
+          else
+            python tata_aig_wc/weekly.py
+          fi
